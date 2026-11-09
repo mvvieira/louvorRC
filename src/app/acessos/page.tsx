@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { pageUser, seesAccessLog } from "@/lib/auth";
 import { all, run } from "@/lib/db";
-import { ddmm, dayName } from "@/lib/format";
+import { ddmm, dayName, today } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +42,27 @@ export default async function Acessos({ searchParams }: { searchParams: Promise<
      ${withMe ? "" : "WHERE a.member_id <> ?"} ORDER BY a.id DESC LIMIT 150`,
     withMe ? [] : [me.id],
   );
+  // uso por dia (horário de Brasília, UTC-3), últimos 30 dias
+  const daily = await all<{ d: string; p: number; n: number }>(
+    `SELECT date(at, '-3 hours') AS d, COUNT(DISTINCT member_id) AS p, COUNT(*) AS n FROM access_log
+     WHERE at > datetime('now', '-31 days') ${withMe ? "" : "AND member_id <> ?"} GROUP BY d`,
+    withMe ? [] : [me.id],
+  );
+  const byDay = new Map(daily.map((r) => [String(r.d), { p: Number(r.p), n: Number(r.n) }]));
+  const t0 = new Date(today() + "T12:00:00Z");
+  // começa no primeiro dia com registro (o app é recente), no máximo 30 dias e no mínimo 7
+  const first = [...byDay.keys()].sort()[0];
+  const span = first ? Math.round((t0.getTime() - new Date(first + "T12:00:00Z").getTime()) / 86400000) + 1 : 7;
+  const nDays = Math.min(30, Math.max(7, span));
+  const days = Array.from({ length: nDays }, (_, i) => {
+    const d = new Date(t0.getTime() - (nDays - 1 - i) * 86400000).toISOString().slice(0, 10);
+    return { d, ...(byDay.get(d) ?? { p: 0, n: 0 }) };
+  });
+  const peak = Math.max(1, ...days.map((x) => x.p));
+  const top = days.reduce((a, b) => (b.p > a.p ? b : a), days[0]);
+  const step = peak <= 4 ? 1 : Math.ceil(peak / 4);
+  const ticks = Array.from({ length: Math.floor(peak / step) + 1 }, (_, i) => i * step);
+
   const cultos = new Map((await all<{ id: number; date: string; title: string }>("SELECT id, date, title FROM services"))
     .map((c) => [Number(c.id), `${dayName(c.date)} ${ddmm(c.date)} · ${c.title}`]));
 
@@ -73,6 +94,24 @@ export default async function Acessos({ searchParams }: { searchParams: Promise<
         <div><b>{active7}</b><span>usaram nos últimos 7 dias</span></div>
         <div><b>{never.length}</b><span>nunca entraram</span></div>
       </div>
+
+      <section className="sec">
+        <h3>Pessoas por dia <small>últimos {nDays} dias</small></h3>
+        <div className="acc-chart" role="img" aria-label={`Pessoas que usaram o app por dia nos últimos ${nDays} dias; o maior foi ${top.p} em ${ddmm(top.d)}`}>
+          <div className="acc-y" aria-hidden="true">{ticks.map((v) => <span key={v} style={{ bottom: `${(v / peak) * 100}%` }}>{v}</span>)}</div>
+          <div className="acc-plot">
+            {ticks.map((v) => <i key={v} className="acc-grid" style={{ bottom: `${(v / peak) * 100}%` }} />)}
+            {days.map((x, i) => (
+              <div key={x.d} className={`acc-col${x.d === today() ? " today" : ""}`} tabIndex={0}>
+                <span className="acc-bar" style={{ height: `${(x.p / peak) * 100}%` }} />
+                <span className="acc-tip"><b>{dayName(x.d)} {ddmm(x.d)}</b>{x.p} pessoa{x.p === 1 ? "" : "s"} · {x.n} página{x.n === 1 ? "" : "s"}</span>
+                {(i === 0 || dayName(x.d) === "dom" || x.d === today()) && <span className="acc-x">{x.d === today() ? "hoje" : ddmm(x.d)}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="muted acc-cap">Cada barra é um dia: quantas pessoas diferentes abriram o app{withMe ? "" : " (sem contar você)"}. Passe o dedo ou o mouse para ver o dia. Datas marcadas: o primeiro dia e os domingos.</p>
+      </section>
 
       {never.length > 0 && (
         <section className="sec">
