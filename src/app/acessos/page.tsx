@@ -99,18 +99,20 @@ export default async function Acessos({ searchParams }: { searchParams: Promise<
         <h3>Pessoas por dia <small>últimos {nDays} dias</small></h3>
         <div className="acc-chart" role="img" aria-label={`Pessoas que usaram o app por dia nos últimos ${nDays} dias; o maior foi ${top.p} em ${ddmm(top.d)}`}>
           <div className="acc-y" aria-hidden="true">{ticks.map((v) => <span key={v} style={{ bottom: `${(v / peak) * 100}%` }}>{v}</span>)}</div>
-          <div className="acc-plot">
+          <div className={`acc-plot${nDays > 16 ? " dense" : ""}`}>
             {ticks.map((v) => <i key={v} className="acc-grid" style={{ bottom: `${(v / peak) * 100}%` }} />)}
             {days.map((x, i) => (
               <div key={x.d} className={`acc-col${x.d === today() ? " today" : ""}`} tabIndex={0}>
-                <span className="acc-bar" style={{ height: `${(x.p / peak) * 100}%` }} />
+                <span className="acc-bar" style={{ height: `${(x.p / peak) * 100}%` }}>{x.p > 0 && <span className="acc-val">{x.p}</span>}</span>
                 <span className="acc-tip"><b>{dayName(x.d)} {ddmm(x.d)}</b>{x.p} pessoa{x.p === 1 ? "" : "s"} · {x.n} página{x.n === 1 ? "" : "s"}</span>
-                {(i === 0 || dayName(x.d) === "dom" || x.d === today()) && <span className="acc-x">{x.d === today() ? "hoje" : ddmm(x.d)}</span>}
+                <span className={`acc-x${i === 0 || dayName(x.d) === "dom" || x.d === today() ? " key" : ""}`}>
+                  <b>{i === 0 || x.d.endsWith("-01") ? ddmm(x.d) : x.d.slice(8)}</b>{x.d === today() ? "hoje" : dayName(x.d)}
+                </span>
               </div>
             ))}
           </div>
         </div>
-        <p className="muted acc-cap">Cada barra é um dia: quantas pessoas diferentes abriram o app{withMe ? "" : " (sem contar você)"}. Passe o dedo ou o mouse para ver o dia. Datas marcadas: o primeiro dia e os domingos.</p>
+        <p className="muted acc-cap">Cada barra é um dia: quantas pessoas diferentes abriram o app{withMe ? "" : " (sem contar você)"}. Passe o dedo ou o mouse para ver o dia.</p>
       </section>
 
       {never.length > 0 && (

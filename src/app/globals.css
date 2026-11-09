@@ -567,17 +567,22 @@ main.wrap:has(.rel-wide) { max-width: none; }
 .dist-note { font-size: 13px; display: flex; align-items: center; gap: 6px; }
 
 /* Acessos: gráfico de pessoas por dia (barras finas, uma série, dica no toque/mouse) */
-.acc-chart { display: grid; grid-template-columns: 28px 1fr; gap: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px 30px 8px; }
+.acc-chart { display: grid; grid-template-columns: 28px 1fr; gap: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 26px 14px 40px 8px; }
 .acc-y { position: relative; height: 160px; }
 .acc-y span { position: absolute; right: 0; transform: translateY(50%); font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .acc-plot { position: relative; height: 160px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--ink-2); }
 .acc-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--line); pointer-events: none; }
 .acc-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; }
-.acc-bar { width: min(70%, 22px); min-height: 0; background: var(--flame); border-radius: 4px 4px 0 0; opacity: .85; }
+.acc-bar { position: relative; width: min(70%, 22px); min-height: 0; background: var(--flame); border-radius: 4px 4px 0 0; opacity: .85; }
 .acc-col:hover .acc-bar, .acc-col:focus-visible .acc-bar { opacity: 1; }
 .acc-col:hover, .acc-col:focus-visible { background: var(--field); border-radius: 4px; }
 .acc-col.today .acc-bar { opacity: 1; }
-.acc-x { position: absolute; top: calc(100% + 6px); font-size: 10.5px; color: var(--ink-2); white-space: nowrap; }
+.acc-val { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.acc-x { position: absolute; top: calc(100% + 5px); display: grid; justify-items: center; font-size: 9.5px; line-height: 1.15; color: var(--ink-2); white-space: nowrap; }
+.acc-x b { font-size: 11px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.acc-col.today .acc-x b { color: var(--flame); }
+.acc-plot.dense .acc-val { font-size: 9.5px; }
+@media (max-width: 640px) { .acc-plot.dense .acc-x:not(.key), .acc-plot.dense .acc-val { display: none; } .acc-col:hover .acc-val { display: block; } }
 .acc-tip { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 5; white-space: nowrap; background: var(--ink); color: var(--paper); font-size: 12px; padding: 5px 9px; border-radius: 8px; pointer-events: none; }
 .acc-tip b { display: block; font-size: 11px; opacity: .8; font-weight: 600; }
 .acc-col:hover .acc-tip, .acc-col:focus-visible .acc-tip { display: block; }
