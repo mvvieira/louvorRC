@@ -589,3 +589,9 @@ main.wrap:has(.rel-wide) { max-width: none; }
 .acc-col:nth-of-type(-n+8) .acc-tip { left: 0; transform: none; }
 .acc-col:nth-last-of-type(-n+6) .acc-tip { left: auto; right: 0; transform: none; }
 .acc-cap { font-size: 13px; margin-top: 6px; }
+.acc-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
+.acc-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; text-align: left; text-decoration: underline dotted var(--ink-2); text-underline-offset: 3px; }
+.acc-name:hover { color: var(--flame); text-decoration-color: var(--flame); }
+.acc-hist { max-height: 60vh; overflow-y: auto; }
+.acc-hist li { grid-template-columns: 110px 1fr auto; }
+@media (max-width: 640px) { .acc-hist li { grid-template-columns: 1fr auto; } .acc-hist li > :nth-child(2) { grid-column: 1 / -1; order: 3; } }

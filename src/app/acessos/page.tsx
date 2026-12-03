@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { pageUser, seesAccessLog } from "@/lib/auth";
 import { all, run } from "@/lib/db";
 import { ddmm, dayName, today } from "@/lib/format";
+import AccessTables, { type Move } from "./AccessTables";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,15 @@ export default async function Acessos({ searchParams }: { searchParams: Promise<
     return names[path] ?? path;
   };
 
+  const move = (e: Ev): Move => ({ id: Number(e.id), memberId: Number(e.member_id), name: e.name, quando: quando(e.at), label: e.kind === "entrada" ? "" : pagina(e.path), device: e.device });
+  // últimas 15 páginas de cada pessoa (para o modal ao clicar no nome)
+  const hist = await all<Ev>(
+    `SELECT * FROM (SELECT a.*, m.name, ROW_NUMBER() OVER (PARTITION BY a.member_id ORDER BY a.id DESC) AS rn
+       FROM access_log a JOIN members m ON m.id = a.member_id) WHERE rn <= 15 ORDER BY member_id, id DESC`,
+  );
+  const history: Record<number, Move[]> = {};
+  for (const e of hist) (history[Number(e.member_id)] ??= []).push(move(e));
+
   const used = people.filter((p) => p.last && (withMe || Number(p.id) !== me.id));
   const never = people.filter((p) => !p.last);
   const active7 = people.filter((p) => Number(p.n7) > 0).length;
@@ -122,43 +132,11 @@ export default async function Acessos({ searchParams }: { searchParams: Promise<
         </section>
       )}
 
-      <section className="sec">
-        <h3>Por pessoa</h3>
-        {used.length === 0 ? <p className="muted">Ninguém além de você entrou ainda.</p> : (
-          <div className="acc-table">
-            <table>
-              <thead><tr><th>Pessoa</th><th>Último acesso</th><th>Aparelho</th><th>Páginas (7 dias)</th><th>Entradas</th></tr></thead>
-              <tbody>
-                {used.map((p) => (
-                  <tr key={p.id}>
-                    <td><b>{p.name}</b><br /><span className="muted">{p.roles}</span></td>
-                    <td title={quando(p.last!)}>{ha(p.last!)}</td>
-                    <td>{p.dev}</td>
-                    <td>{Number(p.n7)}</td>
-                    <td>{Number(p.entradas)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="sec">
-        <h3>Últimos movimentos</h3>
-        {events.length === 0 ? <p className="muted">Nada registrado ainda.</p> : (
-          <ol className="acc-log">
-            {events.map((e) => (
-              <li key={e.id}>
-                <span className="muted">{quando(e.at)}</span>
-                <b>{e.name}</b>
-                <span>{e.kind === "entrada" ? <span className="chip ok">entrou</span> : pagina(e.path)}</span>
-                <span className="muted">{e.device}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <AccessTables
+        people={used.map((p) => ({ id: Number(p.id), name: p.name, roles: p.roles, ha: ha(p.last!), quando: quando(p.last!), dev: p.dev ?? "", n7: Number(p.n7), entradas: Number(p.entradas) }))}
+        moves={events.map(move)}
+        history={history}
+      />
     </div>
   );
 }
