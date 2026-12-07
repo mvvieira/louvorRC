@@ -46,11 +46,12 @@ export default async function EscalaView({ month, me, edit, done }: { month: str
   );
   const people = edit ? await all<Member>("SELECT id, name, roles FROM members WHERE active=1 ORDER BY name") : [];
   const slotPeople: SlotPerson[] = people.map((p) => ({ id: Number(p.id), name: p.name, roles: splitRoles(p.roles) }));
-  const awayRows = await all<{ service_id: number; member_id: number }>(
-    `SELECT a.service_id, a.member_id FROM availability a JOIN services s ON s.id=a.service_id WHERE s.date LIKE ? AND a.available=0`,
+  const availRows = await all<{ service_id: number; member_id: number; available: number }>(
+    `SELECT a.service_id, a.member_id, a.available FROM availability a JOIN services s ON s.id=a.service_id WHERE s.date LIKE ?`,
     [`${month}-%`],
   );
-  const awayAt = (sid: number) => awayRows.filter((a) => Number(a.service_id) === sid).map((a) => Number(a.member_id));
+  const awayAt = (sid: number) => availRows.filter((a) => Number(a.service_id) === sid && !Number(a.available)).map((a) => Number(a.member_id));
+  const okAt = (sid: number) => availRows.filter((a) => Number(a.service_id) === sid && Number(a.available)).map((a) => Number(a.member_id));
   const roleOf = (s: Slot) => s.role || "Equipe";
   const at = (sid: number, role?: string) => slots.filter((s) => Number(s.service_id) === sid && (!role || roleOf(s) === role));
   const extra = [...new Set(slots.map(roleOf))].filter((r) => !FUNCOES.includes(r));
@@ -195,7 +196,7 @@ export default async function EscalaView({ month, me, edit, done }: { month: str
                       const ss = at(Number(c.id), f);
                       if (edit) {
                         const busy = at(Number(c.id)).map((s) => Number(s.member_id));
-                        const common = { serviceId: Number(c.id), role: f, people: slotPeople, busy, away: awayAt(Number(c.id)), change: setServiceMember, add: addServiceMember };
+                        const common = { serviceId: Number(c.id), role: f, people: slotPeople, busy, away: awayAt(Number(c.id)), ok: okAt(Number(c.id)), change: setServiceMember, add: addServiceMember };
                         return (
                           <td key={c.id} className={`edit-cell${col(c)}`}>
                             {ss.map((s) => <SlotSelect key={s.id} {...common} slotId={Number(s.id)} current={Number(s.member_id)} />)}

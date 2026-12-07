@@ -74,7 +74,9 @@ export default async function Culto({ params }: { params: Promise<{ id: string }
 
   const slotPeople: SlotPerson[] = members.map((m) => ({ id: Number(m.id), name: m.name, roles: splitRoles(m.roles) }));
   const busy = team.map((t) => Number(t.member_id));
-  const away = (await all<{ member_id: number }>("SELECT member_id FROM availability WHERE service_id=? AND available=0", [id])).map((a) => Number(a.member_id));
+  const availRows = await all<{ member_id: number; available: number }>("SELECT member_id, available FROM availability WHERE service_id=?", [id]);
+  const away = availRows.filter((a) => !Number(a.available)).map((a) => Number(a.member_id));
+  const ok = availRows.filter((a) => Number(a.available)).map((a) => Number(a.member_id));
   const awayTeam = team.filter((t) => away.includes(Number(t.member_id)));
   const roleOrder = (r: string) => (FUNCOES.indexOf(r) < 0 ? 99 : FUNCOES.indexOf(r));
   team.sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.sm_id - b.sm_id);
@@ -140,7 +142,7 @@ export default async function Culto({ params }: { params: Promise<{ id: string }
               <input type="hidden" name="id" value={t.sm_id} />
               <span className="role-n">{t.role || "—"}</span>
               <SlotSelect serviceId={id} role={t.role} slotId={Number(t.sm_id)} current={Number(t.member_id)}
-                people={slotPeople} busy={busy} away={away} change={setServiceMember} add={addServiceMember} />
+                people={slotPeople} busy={busy} away={away} ok={ok} change={setServiceMember} add={addServiceMember} />
               <button className="btn ghost icon" aria-label="Remover da escala">✕</button>
             </form>
           ))}
@@ -149,7 +151,7 @@ export default async function Culto({ params }: { params: Promise<{ id: string }
               Cadastre a equipe na aba <Link href="/equipe">Equipe</Link> para escalar as pessoas.
             </p>
           ) : (
-            <AddSlot serviceId={id} roles={roleOptions} people={slotPeople} busy={busy} away={away} add={addServiceMember} />
+            <AddSlot serviceId={id} roles={roleOptions} people={slotPeople} busy={busy} away={away} ok={ok} add={addServiceMember} />
           )}
         </div>
         )}
