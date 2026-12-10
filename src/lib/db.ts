@@ -129,6 +129,8 @@ async function migrateAccess(client: Client) {
       "CREATE TABLE IF NOT EXISTS escala_status (month TEXT PRIMARY KEY, approved_by INTEGER, approved_at TEXT NOT NULL DEFAULT (datetime('now')))",
       // meses que a equipe já usava antes da aprovação existir contam como oficiais
       "INSERT OR IGNORE INTO escala_status (month, approved_by) SELECT DISTINCT substr(date, 1, 7), NULL FROM services WHERE date < '2026-11-01'",
+      // culto oficializado sozinho, antes de o mês inteiro ser aprovado (ex.: o culto de hoje)
+      "CREATE TABLE IF NOT EXISTS escala_culto_oficial (service_id INTEGER PRIMARY KEY, approved_by INTEGER, approved_at TEXT NOT NULL DEFAULT (datetime('now')))",
       // quem aprova a escala do mês
       "INSERT OR IGNORE INTO settings (key, value) SELECT 'approver_id', CAST(id AS TEXT) FROM members WHERE name='Gui Cavalcante' LIMIT 1",
       // também veem o log de acesso

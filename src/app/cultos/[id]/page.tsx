@@ -4,13 +4,13 @@ import { can, pageUser } from "@/lib/auth";
 import { all, one, type Member, type Service, type Song } from "@/lib/db";
 import { dayName, ddmm, today } from "@/lib/format";
 import { monthData } from "@/lib/distribute-data";
-import { monthStatus } from "@/lib/escala-status";
+import { isApprover, monthStatus, serviceOfficial } from "@/lib/escala-status";
 import { FUNCOES, splitRoles } from "@/lib/roles";
 import { driveItems } from "@/lib/drive";
 import { linkHits } from "@/lib/finder";
 import { repertoireSiblings } from "@/lib/repertoire";
 import {
-  addServiceMember, deleteService, removeServiceMember, setServiceMember, updateService, updateServiceNotes,
+  addServiceMember, approveCulto, deleteService, removeServiceMember, reopenCulto, setServiceMember, updateService, updateServiceNotes,
 } from "../../actions";
 import SlotSelect, { type SlotPerson } from "../../SlotSelect";
 import AddSlot from "../AddSlot";
@@ -36,7 +36,10 @@ export default async function Culto({ params }: { params: Promise<{ id: string }
     [id],
   );
   // escala de mês ainda não aprovado: só a liderança vê
-  const official = (await monthStatus(service.date.slice(0, 7))).official;
+  const monthOfficial = (await monthStatus(service.date.slice(0, 7))).official;
+  const soloOfficial = !monthOfficial && (await serviceOfficial(id));
+  const official = monthOfficial || soloOfficial;
+  const approver = await isApprover(me);
   const team = lider || official ? await all<{ sm_id: number; member_id: number; name: string; role: string }>(
     `SELECT sm.id AS sm_id, sm.member_id, m.name, sm.role FROM service_members sm JOIN members m ON m.id=sm.member_id
      WHERE sm.service_id=? ORDER BY sm.id`,
@@ -114,8 +117,20 @@ export default async function Culto({ params }: { params: Promise<{ id: string }
 
       <div className="sec">
         <h3>Escala</h3>
-        {lider && !official && team.length > 0 && (
-          <p className="edit-hint">Rascunho: a equipe ainda não vê esta escala. Ela aparece para todos quando a escala do mês for aprovada em Montar escala.</p>
+        {lider && !monthOfficial && team.length > 0 && (
+          <div className={`approve-bar${soloOfficial ? " ok" : ""}`}>
+            {soloOfficial
+              ? <span>✓ <b>Culto oficializado</b>: a equipe já vê esta escala (o resto do mês segue em rascunho).</span>
+              : <span><b>Rascunho</b>: a equipe ainda não vê esta escala. Ela aparece quando a escala do mês for aprovada{approver ? " ou quando você oficializar este culto" : ""}.</span>}
+            {approver && (
+              <form action={soloOfficial ? reopenCulto : approveCulto}>
+                <input type="hidden" name="service_id" value={id} />
+                {soloOfficial
+                  ? <ConfirmButton className="btn small" message="Voltar este culto para rascunho? A escala some para a equipe.">Voltar para rascunho</ConfirmButton>
+                  : <ConfirmButton className="btn primary" message="Oficializar a escala deste culto? Ela passa a aparecer para toda a equipe.">Oficializar este culto</ConfirmButton>}
+              </form>
+            )}
+          </div>
         )}
         {auto && <AutoEscala key={team.map((t) => t.sm_id).join()} serviceId={id} month={month} {...auto} />}
         {awayTeam.length > 0 && (

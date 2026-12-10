@@ -9,7 +9,7 @@ import { cifraHits } from "@/lib/match";
 import { driveItems } from "@/lib/drive";
 import { linkHits, parseQueryLine, rankBy } from "@/lib/finder";
 import { pullRepertoire, syncRepertoire } from "@/lib/repertoire";
-import { approveMonth, isApprover, reopenMonth } from "@/lib/escala-status";
+import { approveMonth, approveService, isApprover, reopenMonth, reopenService } from "@/lib/escala-status";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
@@ -386,6 +386,26 @@ export async function approveEscala(f: FormData) {
   const month = str(f, "month");
   if (!/^\d{4}-\d{2}$/.test(month)) return;
   await approveMonth(month, me.id);
+  revalidatePath("/", "layout");
+}
+
+/** Oficializa só um culto (aparece para a equipe), com o resto do mês ainda em rascunho. */
+export async function approveCulto(f: FormData) {
+  const me = await requireLevel("lider");
+  if (!(await isApprover(me))) throw new Error("Só o aprovador pode oficializar a escala.");
+  const id = Number(f.get("service_id"));
+  if (!id) return;
+  await approveService(id, me.id);
+  revalidatePath("/", "layout");
+}
+
+/** Volta o culto oficializado sozinho para rascunho. */
+export async function reopenCulto(f: FormData) {
+  const me = await requireLevel("lider");
+  if (!(await isApprover(me))) throw new Error("Só o aprovador pode reabrir a escala.");
+  const id = Number(f.get("service_id"));
+  if (!id) return;
+  await reopenService(id);
   revalidatePath("/", "layout");
 }
 

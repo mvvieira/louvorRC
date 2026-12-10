@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { can, type User } from "@/lib/auth";
-import { approverName, isApprover, monthStatus } from "@/lib/escala-status";
+import { approverName, isApprover, monthStatus, officialServices } from "@/lib/escala-status";
 import { all, type Member, type Service } from "@/lib/db";
 import { dayName, ddmm, MESES, shiftMonth as shift, today } from "@/lib/format";
 import { FUNCOES, serviceType, splitRoles } from "@/lib/roles";
@@ -22,6 +22,8 @@ export default async function EscalaView({ month, me, edit, done }: { month: str
   const mesNome = MESES[Number(m) - 1];
 
   const status = await monthStatus(month);
+  // cultos oficializados sozinhos enquanto o mês está em rascunho
+  const solo = status.official ? new Set<number>() : await officialServices(month);
   const lider = can(me, "lider");
   const approver = await isApprover(me);
   const who = await approverName();
@@ -41,7 +43,7 @@ export default async function EscalaView({ month, me, edit, done }: { month: str
   const slots = await all<Slot>(
     `SELECT sm.id, sm.service_id, sm.member_id, sm.role, mb.name FROM service_members sm
      JOIN members mb ON mb.id=sm.member_id JOIN services s ON s.id=sm.service_id
-     WHERE s.date LIKE ? AND (? = 0 OR s.date < ?) ORDER BY sm.id`,
+     WHERE s.date LIKE ? AND (? = 0 OR s.date < ? OR s.id IN (SELECT service_id FROM escala_culto_oficial)) ORDER BY sm.id`,
     [`${month}-%`, hidden ? 1 : 0, t],
   );
   const people = edit ? await all<Member>("SELECT id, name, roles FROM members WHERE active=1 ORDER BY name") : [];
@@ -61,7 +63,7 @@ export default async function EscalaView({ month, me, edit, done }: { month: str
   const yourCs = cs.filter((c) => yours(c).length);
   const col = (c: Service) => (yours(c).length ? " mine" : "");
   // na Escala (só leitura), cada culto de mês ainda não aprovado leva o selo de rascunho
-  const draft = (c: Service) => !edit && !status.official && c.date >= t;
+  const draft = (c: Service) => !edit && !status.official && c.date >= t && !solo.has(Number(c.id));
 
   // Montar: resumo de quantas escalas cada um pegou no mês (com os cultos de cada um na dica)
   const okIds = edit ? new Set((await all<{ member_id: number }>(
@@ -180,6 +182,7 @@ export default async function EscalaView({ month, me, edit, done }: { month: str
                         <span className="tt">{c.title}</span>
                         {yours(c).length > 0 && <span className="ev-you">★ Você</span>}
                         {draft(c) && <span className="draft-flag small">Rascunho</span>}
+                        {edit && solo.has(Number(c.id)) && <span className="draft-flag small ok" title="Oficializado sozinho: a equipe já vê">Oficial</span>}
                       </Link>
                     </th>
                   ))}
